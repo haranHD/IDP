@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Booking Management System</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f4f6f8;
+      color: #222;
+    }
+    .container {
+      max-width: 1100px;
+      margin: 30px auto;
+      padding: 20px;
+    }
+    h1 {
+      text-align: center;
+      margin-bottom: 25px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 20px;
+    }
+    .card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    }
+    .card h2 {
+      margin-top: 0;
+      font-size: 20px;
+    }
+    input, select, button {
+      width: 100%;
+      padding: 10px 12px;
+      margin: 8px 0;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    button {
+      background: #2563eb;
+      color: white;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover { opacity: 0.95; }
+    .secondary {
+      background: #059669;
+    }
+    .danger {
+      background: #dc2626;
+    }
+    .output {
+      margin-top: 12px;
+      padding: 12px;
+      background: #f8fafc;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      min-height: 90px;
+      white-space: pre-wrap;
+      overflow-x: auto;
+      font-size: 13px;
+    }
+    .topbar {
+      background: #111827;
+      color: white;
+      padding: 14px 20px;
+      text-align: center;
+      font-size: 14px;
+    }
+    .note {
+      font-size: 13px;
+      color: #555;
+      margin-top: -2px;
+      margin-bottom: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">Booking Management System Frontend</div>
+  <div class="container">
+    <h1>Booking Management Dashboard</h1>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Create User</h2>
+        <input type="text" id="userName" placeholder="Enter name" />
+        <input type="email" id="userEmail" placeholder="Enter email" />
+        <input type="text" id="userPhone" placeholder="Enter phone" />
+        <button onclick="createUser()">Create User</button>
+        <button class="secondary" onclick="getAllUsers()">Get All Users</button>
+        <div class="output" id="userOutput"></div>
+      </div>
+
+      <div class="card">
+        <h2>Create Room</h2>
+        <input type="text" id="roomNumber" placeholder="Enter room number" />
+        <input type="number" id="roomCapacity" placeholder="Enter capacity" />
+        <select id="roomAvailable">
+          <option value="true">Available</option>
+          <option value="false">Unavailable</option>
+        </select>
+        <button onclick="createRoom()">Create Room</button>
+        <button class="secondary" onclick="getAllRooms()">Get All Rooms</button>
+        <div class="output" id="roomOutput"></div>
+      </div>
+
+      <div class="card">
+        <h2>Create Booking</h2>
+        <input type="number" id="bookingUserId" placeholder="Enter user ID" />
+        <input type="number" id="bookingRoomId" placeholder="Enter room ID" />
+        <input type="date" id="bookingStartDate" />
+        <input type="date" id="bookingEndDate" />
+        <button onclick="createBooking()">Book Room</button>
+        <button class="secondary" onclick="getAllBookings()">Get All Bookings</button>
+        <div class="output" id="bookingOutput"></div>
+      </div>
+
+      <div class="card">
+        <h2>Room Availability</h2>
+        <input type="number" id="availabilityRoomId" placeholder="Enter room ID" />
+        <input type="date" id="availabilityStartDate" />
+        <input type="date" id="availabilityEndDate" />
+        <button onclick="checkAvailability()">Check Availability</button>
+        <div class="output" id="availabilityOutput"></div>
+      </div>
+
+      <div class="card">
+        <h2>Get Booking By ID</h2>
+        <input type="number" id="getBookingId" placeholder="Enter booking ID" />
+        <button onclick="getBookingById()">Get Booking</button>
+        <div class="output" id="getBookingOutput"></div>
+      </div>
+
+      <div class="card">
+        <h2>Cancel Booking</h2>
+        <input type="number" id="cancelBookingId" placeholder="Enter booking ID" />
+        <button class="danger" onclick="cancelBooking()">Cancel Booking</button>
+        <div class="output" id="cancelOutput"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const BASE_URL = 'http://localhost:8080/api';
+
+    function show(id, data) {
+      const container = document.getElementById(id);
+
+      if (typeof data === 'string') {
+        container.textContent = data;
+        return;
+      }
+
+      // If API returned an array
+      if (Array.isArray(data)) {
+        if (data.length === 0) {
+          container.textContent = 'No records found';
+          return;
+        }
+
+        const keys = Object.keys(data[0]);
+        let table = '<table style="width:100%;border-collapse:collapse;font-size:13px">';
+        table += '<tr>' + keys.map(k => `<th style="border:1px solid #ddd;padding:6px;background:#f1f5f9">${k}</th>`).join('') + '</tr>';
+
+        data.forEach(row => {
+          table += '<tr>' + keys.map(k => `<td style="border:1px solid #ddd;padding:6px">${row[k]}</td>`).join('') + '</tr>';
+        });
+
+        table += '</table>';
+        container.innerHTML = table;
+        return;
+      }
+
+      // If API returned a single object
+      if (typeof data === 'object') {
+        let html = '<div style="font-size:13px">';
+        Object.entries(data).forEach(([key, value]) => {
+          html += `<div style="padding:4px 0"><strong>${key}:</strong> ${value}</div>`;
+        });
+        html += '</div>';
+
+        container.innerHTML = html;
+        return;
+      }
+
+      container.textContent = data;
+    }
+
+    async function handleResponse(response) {
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw data;
+      }
+      return data;
+    }
+
+    async function createUser() {
+      try {
+        const body = {
+          name: document.getElementById('userName').value,
+          email: document.getElementById('userEmail').value,
+          phone: document.getElementById('userPhone').value
+        };
+
+        const response = await fetch(`${BASE_URL}/users`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+
+        const data = await handleResponse(response);
+        show('userOutput', data);
+      } catch (error) {
+        show('userOutput', error);
+      }
+    }
+
+    async function getAllUsers() {
+      try {
+        const response = await fetch(`${BASE_URL}/users`);
+        const data = await handleResponse(response);
+        show('userOutput', data);
+      } catch (error) {
+        show('userOutput', error);
+      }
+    }
+
+    async function createRoom() {
+      try {
+        const body = {
+          roomNumber: document.getElementById('roomNumber').value,
+          capacity: Number(document.getElementById('roomCapacity').value),
+          available: document.getElementById('roomAvailable').value === 'true'
+        };
+
+        const response = await fetch(`${BASE_URL}/rooms`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+
+        const data = await handleResponse(response);
+        show('roomOutput', data);
+      } catch (error) {
+        show('roomOutput', error);
+      }
+    }
+
+    async function getAllRooms() {
+      try {
+        const response = await fetch(`${BASE_URL}/rooms`);
+        const data = await handleResponse(response);
+        show('roomOutput', data);
+      } catch (error) {
+        show('roomOutput', error);
+      }
+    }
+
+    async function createBooking() {
+      try {
+        const body = {
+          userId: Number(document.getElementById('bookingUserId').value),
+          roomId: Number(document.getElementById('bookingRoomId').value),
+          startDate: document.getElementById('bookingStartDate').value,
+          endDate: document.getElementById('bookingEndDate').value
+        };
+
+        const response = await fetch(`${BASE_URL}/bookings`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+
+        const data = await handleResponse(response);
+        show('bookingOutput', data);
+      } catch (error) {
+        show('bookingOutput', error);
+      }
+    }
+
+    async function getAllBookings() {
+      try {
+        const response = await fetch(`${BASE_URL}/bookings`);
+        const data = await handleResponse(response);
+        show('bookingOutput', data);
+      } catch (error) {
+        show('bookingOutput', error);
+      }
+    }
+
+    async function getBookingById() {
+      try {
+        const bookingId = document.getElementById('getBookingId').value;
+        const response = await fetch(`${BASE_URL}/bookings/${bookingId}`);
+        const data = await handleResponse(response);
+        show('getBookingOutput', data);
+      } catch (error) {
+        show('getBookingOutput', error);
+      }
+    }
+
+    async function cancelBooking() {
+      try {
+        const bookingId = document.getElementById('cancelBookingId').value;
+        const response = await fetch(`${BASE_URL}/bookings/${bookingId}/cancel`, {
+          method: 'PATCH'
+        });
+        const data = await handleResponse(response);
+        show('cancelOutput', data);
+      } catch (error) {
+        show('cancelOutput', error);
+      }
+    }
+
+    async function checkAvailability() {
+      try {
+        const roomId = document.getElementById('availabilityRoomId').value;
+        const startDate = document.getElementById('availabilityStartDate').value;
+        const endDate = document.getElementById('availabilityEndDate').value;
+
+        const response = await fetch(
+          `${BASE_URL}/rooms/${roomId}/availability?startDate=${startDate}&endDate=${endDate}`
+        );
+
+        const data = await handleResponse(response);
+        show('availabilityOutput', data);
+      } catch (error) {
+        show('availabilityOutput', error);
+      }
+    }
+  </script>
+</body>
+</html>
